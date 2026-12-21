@@ -123,13 +123,13 @@ class MultiProviderLLMClient:
         from google import genai
         from google.genai import types
 
-        # Si hay respaldos configurados, acotar timeout y reintentos para acelerar el failover
+        # Reintentar hasta 3 veces ante picos breves de 503/504 en Google AI Studio
         has_fallbacks = len(self.targets) > 1
-        retry_attempts = 1 if has_fallbacks else 2
-        effective_timeout = min(self.timeout_seconds, 25.0) if has_fallbacks else self.timeout_seconds
+        retry_attempts = 3
+        effective_timeout = min(self.timeout_seconds, 30.0) if has_fallbacks else self.timeout_seconds
         http_options = types.HttpOptions(
             timeout=int(effective_timeout * 1000),
-            retry_options=types.HttpRetryOptions(attempts=retry_attempts, initial_delay=1.0, max_delay=2.5),
+            retry_options=types.HttpRetryOptions(attempts=retry_attempts, initial_delay=1.0, max_delay=3.0),
         )
         client = genai.Client(api_key=get_gemini_api_key(), http_options=http_options)
 

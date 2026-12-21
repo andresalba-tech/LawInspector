@@ -94,10 +94,10 @@ def bootstrap_portable_workspace() -> None:
                     "# Configuracion de LawInspector\n"
                     "# Puedes pegar tu clave gratuita de Google AI Studio aqui o desde la pantalla Configuracion.\n"
                     "GEMINI_API_KEY=\n"
-                    "GEMINI_MODEL=gemini-3.8-flash\n"
-                    "GEMINI_VERIFIER_MODEL=gemini-3.8-flash\n"
-                    "GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite\n"
-                    "LLM_PROVIDER_CHAIN=gemini,openrouter,openai,groq,ollama\n"
+                    "GEMINI_MODEL=gemini-3.5-flash-lite\n"
+                    "GEMINI_VERIFIER_MODEL=gemini-3.5-flash-lite\n"
+                    "GEMINI_FALLBACK_MODELS=gemini-3-flash-preview,gemini-flash-lite-latest,gemini-3.8-flash,gemini-3.7-flash\n"
+                    "LLM_PROVIDER_CHAIN=gemini,groq,openrouter,openai,ollama\n"
                     "OLLAMA_ENABLED=false\n"
                     "OLLAMA_BASE_URL=http://127.0.0.1:11434\n"
                     "OLLAMA_MODEL=qwen3.5:4b\n",
@@ -210,8 +210,17 @@ def get_gemini_api_key() -> str:
     return _env("GEMINI_API_KEY")
 
 
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
+DEFAULT_GEMINI_FALLBACKS = [
+    "gemini-3-flash-preview",
+    "gemini-flash-lite-latest",
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+]
+
+
 def get_gemini_model() -> str:
-    return _env("GEMINI_MODEL", "gemini-3.8-flash")
+    return _env("GEMINI_MODEL", DEFAULT_GEMINI_MODEL)
 
 
 def get_gemini_verifier_model() -> str:
@@ -220,11 +229,14 @@ def get_gemini_verifier_model() -> str:
 
 def get_gemini_fallback_models() -> list[str]:
     raw = _env("GEMINI_FALLBACK_MODELS", "")
-    return [m.strip() for m in raw.split(",") if m.strip()]
+    if raw:
+        return [m.strip() for m in raw.split(",") if m.strip()]
+    primary = get_gemini_model()
+    return [m for m in DEFAULT_GEMINI_FALLBACKS if m != primary]
 
 
 def get_provider_chain_order() -> list[str]:
-    raw = _env("LLM_PROVIDER_CHAIN", "gemini,openrouter,openai,groq,ollama")
+    raw = _env("LLM_PROVIDER_CHAIN", "gemini,groq,openrouter,openai,ollama")
     return [p.strip().lower() for p in raw.split(",") if p.strip()]
 
 

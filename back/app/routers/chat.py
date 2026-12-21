@@ -54,4 +54,16 @@ def ask_chat(payload: AskRequest):
     except LLMNotConfiguredError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"Error consultando el proveedor LLM: {exc}") from exc
+        msg = str(exc)
+        if ("503" in msg or "504" in msg or "UNAVAILABLE" in msg or "DEADLINE_EXCEEDED" in msg) and (
+            "Todos los proveedores/modelos configurados fallaron" in msg
+        ):
+            raise HTTPException(
+                status_code=503,
+                detail=(
+                    "Los servidores de IA en la nube (Gemini) están experimentando un pico temporal de demanda (503/504). "
+                    "Intenta de nuevo en unos segundos, agrega una clave de respaldo en la nube (Groq/OpenRouter/OpenAI) en Configuración, "
+                    "o usa «Búsqueda exacta» mientras tanto."
+                ),
+            ) from exc
+        raise HTTPException(status_code=502, detail=f"Error consultando el proveedor LLM: {msg}") from exc

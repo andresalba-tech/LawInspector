@@ -32,6 +32,9 @@ class UpdateLlmSettingsRequest(BaseModel):
     geminiApiKey: Optional[str] = None
     geminiModel: Optional[str] = None
     geminiFallbackModels: Optional[str] = None
+    groqApiKey: Optional[str] = None
+    openrouterApiKey: Optional[str] = None
+    openaiApiKey: Optional[str] = None
     ollamaEnabled: Optional[bool] = None
     ollamaModel: Optional[str] = None
 
@@ -77,6 +80,15 @@ def get_app_settings():
 
     targets = get_configured_llm_targets()
     key = get_gemini_api_key()
+    groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
+    openrouter_key = (os.getenv("OPENROUTER_API_KEY") or "").strip()
+    openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+
+    def _mask(secret: str) -> str:
+        if len(secret) >= 12:
+            return f"{secret[:6]}...{secret[-4:]}"
+        return "configurada" if secret else ""
+
     return {
         "isPackaged": IS_FROZEN,
         "dataDir": str(DATA_DIR),
@@ -86,9 +98,15 @@ def get_app_settings():
         "llm": {
             "configured": len(targets) > 0,
             "hasGeminiKey": bool(key),
-            "geminiKeyMasked": f"{key[:6]}...{key[-4:]}" if len(key) >= 12 else ("configurada" if key else ""),
+            "geminiKeyMasked": _mask(key),
             "geminiModel": get_gemini_model(),
             "geminiFallbackModels": ",".join(get_gemini_fallback_models()),
+            "hasGroqKey": bool(groq_key),
+            "groqKeyMasked": _mask(groq_key),
+            "hasOpenrouterKey": bool(openrouter_key),
+            "openrouterKeyMasked": _mask(openrouter_key),
+            "hasOpenaiKey": bool(openai_key),
+            "openaiKeyMasked": _mask(openai_key),
             "ollamaEnabled": (os.getenv("OLLAMA_ENABLED") or "false").strip().lower() in ("1", "true", "yes", "si"),
             "ollamaModel": (os.getenv("OLLAMA_MODEL") or "qwen3.5:4b").strip(),
             "targets": [{"provider": t["provider"], "model": t["model"]} for t in targets],
@@ -107,6 +125,12 @@ def update_llm_settings(payload: UpdateLlmSettingsRequest):
         updates["GEMINI_VERIFIER_MODEL"] = payload.geminiModel.strip()
     if payload.geminiFallbackModels is not None:
         updates["GEMINI_FALLBACK_MODELS"] = payload.geminiFallbackModels.strip()
+    if payload.groqApiKey is not None and payload.groqApiKey.strip():
+        updates["GROQ_API_KEY"] = payload.groqApiKey.strip()
+    if payload.openrouterApiKey is not None and payload.openrouterApiKey.strip():
+        updates["OPENROUTER_API_KEY"] = payload.openrouterApiKey.strip()
+    if payload.openaiApiKey is not None and payload.openaiApiKey.strip():
+        updates["OPENAI_API_KEY"] = payload.openaiApiKey.strip()
     if payload.ollamaEnabled is not None:
         updates["OLLAMA_ENABLED"] = "true" if payload.ollamaEnabled else "false"
     if payload.ollamaModel is not None and payload.ollamaModel.strip():

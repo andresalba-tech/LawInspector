@@ -23,9 +23,13 @@ export default function SettingsPage({ backendOnline, onSettingsChanged }) {
   const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState(null);
 
-  // Estado formulario IA (Gemini + Ollama local)
+  // Estado formulario IA (nube principal + respaldos opcionales)
   const [geminiKey, setGeminiKey] = useState('');
   const [geminiModel, setGeminiModel] = useState('');
+  const [geminiFallbacks, setGeminiFallbacks] = useState('');
+  const [groqKey, setGroqKey] = useState('');
+  const [openrouterKey, setOpenrouterKey] = useState('');
+  const [openaiKey, setOpenaiKey] = useState('');
   const [ollamaEnabled, setOllamaEnabled] = useState(false);
   const [ollamaModel, setOllamaModel] = useState('qwen3.5:4b');
   const [savingLlm, setSavingLlm] = useState(false);
@@ -50,6 +54,7 @@ export default function SettingsPage({ backendOnline, onSettingsChanged }) {
       const data = await fetchAppSettings();
       setSettings(data);
       setGeminiModel(data?.llm?.geminiModel || '');
+      setGeminiFallbacks(data?.llm?.geminiFallbackModels || '');
       setOllamaEnabled(Boolean(data?.llm?.ollamaEnabled));
       setOllamaModel(data?.llm?.ollamaModel || 'qwen3.5:4b');
       const map = {};
@@ -117,19 +122,23 @@ export default function SettingsPage({ backendOnline, onSettingsChanged }) {
     setFeedback(null);
     try {
       const payload = {
+        geminiFallbackModels: geminiFallbacks.trim(),
         ollamaEnabled,
         ollamaModel: ollamaModel.trim() || 'qwen3.5:4b',
       };
-      if (geminiKey.trim()) {
-        payload.geminiApiKey = geminiKey.trim();
-      }
-      if (geminiModel.trim()) {
-        payload.geminiModel = geminiModel.trim();
-      }
+      if (geminiKey.trim()) payload.geminiApiKey = geminiKey.trim();
+      if (geminiModel.trim()) payload.geminiModel = geminiModel.trim();
+      if (groqKey.trim()) payload.groqApiKey = groqKey.trim();
+      if (openrouterKey.trim()) payload.openrouterApiKey = openrouterKey.trim();
+      if (openaiKey.trim()) payload.openaiApiKey = openaiKey.trim();
       const updated = await saveLlmSettings(payload);
       setSettings(updated);
       setGeminiKey('');
+      setGroqKey('');
+      setOpenrouterKey('');
+      setOpenaiKey('');
       setGeminiModel(updated?.llm?.geminiModel || '');
+      setGeminiFallbacks(updated?.llm?.geminiFallbackModels || '');
       setOllamaEnabled(Boolean(updated?.llm?.ollamaEnabled));
       setOllamaModel(updated?.llm?.ollamaModel || 'qwen3.5:4b');
       setFeedback({
@@ -329,13 +338,13 @@ export default function SettingsPage({ backendOnline, onSettingsChanged }) {
           <section className="settings-card">
             <div className="settings-card__head">
               <h2>
-                <KeyRound size={17} aria-hidden="true" /> Asistente de IA (Gemini y Ollama local)
+                <KeyRound size={17} aria-hidden="true" /> Asistente de IA (en la nube)
               </h2>
               <p>
                 La <strong>Búsqueda exacta</strong> y la <strong>Cronología</strong> funcionan sin
-                internet. Para usar el chat <strong>Asistente</strong>, pega aquí una clave de
-                Google AI Studio (Gemini) o activa <strong>Ollama local</strong> si lo tienes
-                instalado en tu equipo.
+                internet. Para el chat <strong>Asistente</strong>, solo necesitas una clave de{' '}
+                <strong>Google AI Studio (Gemini)</strong> (sin instalar modelos locales). Si hay
+                picos de demanda, el sistema cambia automáticamente entre los modelos de respaldo.
               </p>
             </div>
 
@@ -345,22 +354,20 @@ export default function SettingsPage({ backendOnline, onSettingsChanged }) {
                 Estado:{' '}
                 <strong>
                   {settings?.llm?.hasGeminiKey
-                    ? `Clave Gemini configurada (${settings.llm.geminiKeyMasked})`
-                    : settings?.llm?.ollamaEnabled
-                      ? `Ollama local activo (${settings.llm.ollamaModel})`
-                      : settings?.llm?.configured
-                        ? 'Motor configurado'
-                        : 'Sin motor de IA configurado'}
+                    ? `Gemini activo (${settings.llm.geminiKeyMasked}) · ${settings?.llm?.targets?.length || 1} modelo(s) en cadena`
+                    : settings?.llm?.configured
+                      ? `Motor configurado (${settings?.llm?.targets?.map((t) => t.provider).join(', ')})`
+                      : 'Sin clave de IA configurada'}
                 </strong>
               </span>
             </div>
 
             <form className="settings-form" onSubmit={handleSaveLlm}>
               <label className="settings-field">
-                <span>Nueva clave GEMINI_API_KEY (opcional si ya está configurada)</span>
+                <span>Clave GEMINI_API_KEY (opcional si ya está configurada)</span>
                 <input
                   type="password"
-                  placeholder="Pega aquí tu clave (AIza...)"
+                  placeholder="Pega aquí tu clave de Google AI Studio (AIza...)"
                   value={geminiKey}
                   onChange={(e) => setGeminiKey(e.target.value)}
                 />
@@ -370,32 +377,83 @@ export default function SettingsPage({ backendOnline, onSettingsChanged }) {
                 <span>Modelo principal de Gemini</span>
                 <input
                   type="text"
-                  placeholder="Ej. gemini-3.8-flash"
+                  placeholder="Ej. gemini-3.5-flash-lite"
                   value={geminiModel}
                   onChange={(e) => setGeminiModel(e.target.value)}
                 />
               </label>
 
-              <label className="strict-toggle" style={{ width: 'fit-content' }}>
+              <label className="settings-field">
+                <span>Modelos Gemini de respaldo automático (separados por coma)</span>
                 <input
-                  type="checkbox"
-                  checked={ollamaEnabled}
-                  onChange={(e) => setOllamaEnabled(e.target.checked)}
+                  type="text"
+                  placeholder="gemini-3-flash-preview,gemini-flash-lite-latest,gemini-3.8-flash"
+                  value={geminiFallbacks}
+                  onChange={(e) => setGeminiFallbacks(e.target.value)}
                 />
-                <span>Activar motor local Ollama (sin internet / sin límites)</span>
               </label>
 
-              {ollamaEnabled ? (
-                <label className="settings-field">
-                  <span>Modelo de Ollama</span>
-                  <input
-                    type="text"
-                    placeholder="Ej. qwen3.5:4b"
-                    value={ollamaModel}
-                    onChange={(e) => setOllamaModel(e.target.value)}
-                  />
-                </label>
-              ) : null}
+              <details className="settings-case-box">
+                <summary style={{ cursor: 'pointer', fontSize: '0.84rem', fontWeight: 600 }}>
+                  Respaldos opcionales en la nube (Groq / OpenRouter / OpenAI)
+                </summary>
+                <div className="settings-form" style={{ marginTop: '0.75rem' }}>
+                  <label className="settings-field">
+                    <span>
+                      GROQ_API_KEY {settings?.llm?.hasGroqKey ? `(${settings.llm.groqKeyMasked})` : '(opcional, tier gratuito rápido)'}
+                    </span>
+                    <input
+                      type="password"
+                      placeholder="gsk_..."
+                      value={groqKey}
+                      onChange={(e) => setGroqKey(e.target.value)}
+                    />
+                  </label>
+                  <label className="settings-field">
+                    <span>
+                      OPENROUTER_API_KEY {settings?.llm?.hasOpenrouterKey ? `(${settings.llm.openrouterKeyMasked})` : '(opcional)'}
+                    </span>
+                    <input
+                      type="password"
+                      placeholder="sk-or-..."
+                      value={openrouterKey}
+                      onChange={(e) => setOpenrouterKey(e.target.value)}
+                    />
+                  </label>
+                  <label className="settings-field">
+                    <span>
+                      OPENAI_API_KEY {settings?.llm?.hasOpenaiKey ? `(${settings.llm.openaiKeyMasked})` : '(opcional)'}
+                    </span>
+                    <input
+                      type="password"
+                      placeholder="sk-..."
+                      value={openaiKey}
+                      onChange={(e) => setOpenaiKey(e.target.value)}
+                    />
+                  </label>
+
+                  <label className="strict-toggle" style={{ width: 'fit-content' }}>
+                    <input
+                      type="checkbox"
+                      checked={ollamaEnabled}
+                      onChange={(e) => setOllamaEnabled(e.target.checked)}
+                    />
+                    <span>Avanzado: activar Ollama local (solo si tienes GPU y Ollama instalado)</span>
+                  </label>
+
+                  {ollamaEnabled ? (
+                    <label className="settings-field">
+                      <span>Modelo de Ollama</span>
+                      <input
+                        type="text"
+                        placeholder="Ej. qwen3.5:4b"
+                        value={ollamaModel}
+                        onChange={(e) => setOllamaModel(e.target.value)}
+                      />
+                    </label>
+                  ) : null}
+                </div>
+              </details>
 
               <div>
                 <button
