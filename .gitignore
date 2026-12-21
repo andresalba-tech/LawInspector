@@ -1,0 +1,43 @@
+# Expediente real y datos generados (privacidad y tamaño)
+OneDrive_2026-11-26/
+OneDrive_*/
+Expedientes/
+data/*
+!data/.gitkeep
+*.pdf
+*.mp4
+*.srt
+*.xlsm
+*.docx
+*.doc
+
+# Python / Backend
+back/.venv/
+back/venv/
+back/__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+*.db
+*.sqlite
+*.sqlite3
+
+# Node / Frontend
+front/node_modules/
+front/dist/
+front/.vite/
+
+# Empaquetado / Instalador Windows
+installer/build/
+installer/dist/
+installer/output/
+
+# Entorno, claves y sistema
+.env
+.env.local
+back/.env
+config.env
+*.log
+.DS_Store
+Thumbs.db

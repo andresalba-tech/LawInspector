@@ -1,0 +1,18 @@
+============================================================
+  LawInspector — Carpeta de expedientes locales
+============================================================
+
+Copia o mueve aqui la carpeta completa del expediente:
+  Expediente Extincion de Dominio\
+    - 01PrimeraInstancia
+    - 02SegundaInstancia
+    - 03ControlesLegalidad
+
+NOTA IMPORTANTE:
+- No es necesario copiar los archivos de video (.mp4), porque sus
+  subtitulos ya estan guardados dentro de la base de datos de la app.
+- Con solo copiar los archivos PDF ya podras abrir la hoja original
+  desde cualquier cita [1], [2], etc.
+- Si prefieres dejar tus PDFs en otra carpeta (por ejemplo en otro disco),
+  abre LawInspector -> Configuracion y elige la carpeta directamente.
+
