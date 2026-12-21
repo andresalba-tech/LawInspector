@@ -40,6 +40,11 @@ async function requestJson(path, options = {}) {
       cancelled.isCancelled = true;
       throw cancelled;
     }
+    if (err instanceof TypeError || /failed to fetch/i.test(String(err?.message || ''))) {
+      throw new Error(
+        'No se pudo conectar con el servidor local de LawInspector. Verifica que la ventana «LawInspector está activo» siga abierta.'
+      );
+    }
     throw err;
   } finally {
     clearTimeout(timer);
@@ -147,7 +152,7 @@ export async function askExpedienteAI({
 }) {
   return requestJson('/chat/ask', {
     method: 'POST',
-    timeoutMs: strictMode ? 240000 : 180000,
+    timeoutMs: strictMode ? 300000 : 240000,
     signal,
     body: JSON.stringify({ question, scope, strictMode, provider, caseId }),
   });

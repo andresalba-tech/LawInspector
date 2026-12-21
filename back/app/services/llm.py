@@ -123,10 +123,12 @@ class MultiProviderLLMClient:
         from google import genai
         from google.genai import types
 
-        # Si hay respaldos configurados, no reintentar ciegamente un timeout largo para acelerar el failover
-        retry_attempts = 1 if len(self.targets) > 1 else 2
+        # Si hay respaldos configurados, acotar timeout y reintentos para acelerar el failover
+        has_fallbacks = len(self.targets) > 1
+        retry_attempts = 1 if has_fallbacks else 2
+        effective_timeout = min(self.timeout_seconds, 25.0) if has_fallbacks else self.timeout_seconds
         http_options = types.HttpOptions(
-            timeout=int(self.timeout_seconds * 1000),
+            timeout=int(effective_timeout * 1000),
             retry_options=types.HttpRetryOptions(attempts=retry_attempts, initial_delay=1.0, max_delay=2.5),
         )
         client = genai.Client(api_key=get_gemini_api_key(), http_options=http_options)
@@ -212,21 +214,29 @@ class MultiProviderLLMClient:
     ) -> T:
         url = f"{base_url.rstrip('/')}/api/chat"
         full_system = _build_json_schema_instruction(system_instruction, response_schema)
-        fitted_prompt = _fit_prompt_for_local_model(user_prompt, max_chars=18_000)
+        fitted_prompt = _fit_prompt_for_local_model(user_prompt, max_chars=14_000)
         payload = {
             "model": model,
             "stream": False,
             "think": False,
+            "keep_alive": "15m",
             "format": response_schema.model_json_schema(),
-            "options": {"temperature": temperature, "num_ctx": 16384},
+            "options": {"temperature": temperature, "num_ctx": 16384, "num_predict": 1400},
             "messages": [
                 {"role": "system", "content": full_system},
                 {"role": "user", "content": fitted_prompt},
             ],
         }
 
-        # Ollama local puede tardar más en cargar el modelo la primera vez o sintetizar vistas panorámicas
-        with httpx.Client(timeout=max(self.timeout_seconds, 120.0)) as client:
+        # El primer arranque en frío en GPU (carga + warmup + prefill) puede superar 90-120s;
+        # darle holgura suficiente en lectura y fallar rápido si Ollama no está escuchando (connect=10s).
+        ollama_timeout = httpx.Timeout(
+            connect=10.0,
+            read=max(self.timeout_seconds, 210.0),
+            write=30.0,
+            pool=10.0,
+        )
+        with httpx.Client(timeout=ollama_timeout) as client:
             resp = client.post(url, json=payload)
             if resp.status_code >= 400:
                 raise RuntimeError(f"HTTP {resp.status_code}: {resp.text[:250]}")
